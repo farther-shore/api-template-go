@@ -1,0 +1,169 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # Correctness
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - bodyclose
+    - errorlint
+    - nilerr
+    - contextcheck
+    - noctx
+    - durationcheck
+    - copyloopvar
+    - unconvert
+    - unparam
+    - wastedassign
+    # Security
+    - gosec
+    # Structure: keep functions and files small enough to read in one sitting
+    - gocyclo
+    - gocognit
+    - nestif
+    - funlen
+    - lll
+    - dupl
+    # Readable: every exported name is documented and named well
+    - revive
+    - misspell
+    - godot
+    - predeclared
+    - usestdlibvars
+    - depguard
+    - forbidigo
+  settings:
+    gocyclo:
+      min-complexity: 15
+    gocognit:
+      min-complexity: 20
+    nestif:
+      min-complexity: 4
+    funlen:
+      lines: 80
+      statements: 50
+    lll:
+      line-length: 160
+    dupl:
+      threshold: 150
+    errcheck:
+      exclude-functions:
+        - (io.Closer).Close
+        - (net/http.ResponseWriter).Write
+    gosec:
+      excludes:
+        # Request ids and nonces are identifiers, not secrets.
+        - G404
+        # Fires on names such as an environment variable or a header that
+        # contain "secret" or "token"; the secret scanner covers real ones.
+        - G101
+    revive:
+      rules:
+        - name: exported
+          arguments: [disableStutteringCheck]
+        - name: package-comments
+        - name: var-naming
+        - name: error-naming
+        - name: error-strings
+        - name: receiver-naming
+        - name: indent-error-flow
+        - name: unexported-return
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: errorf
+        - name: blank-imports
+        - name: dot-imports
+        - name: unused-parameter
+    depguard:
+      rules:
+        # The domain is plain Go: it knows nothing about HTTP, the platform
+        # SDK, configuration or the process it runs in. That keeps it easy to
+        # test and lets the transport change without touching the rules.
+        domain:
+          files:
+            - "**/internal/example/**"
+          deny:
+            - pkg: net/http
+              desc: the domain does not speak HTTP; put that in internal/api
+            - pkg: github.com/farther-shore/backend-go
+              desc: the domain does not depend on the platform SDK; pass in what it needs
+            - pkg: api/internal/api
+              desc: the domain does not depend on the transport
+            - pkg: api/internal/config
+              desc: pass values in instead of reading configuration
+            - pkg: os
+              desc: the domain does not read the environment or the file system directly
+        # Configuration is read once at startup and handed down as values.
+        config:
+          files:
+            - "**/internal/config/**"
+          deny:
+            - pkg: net/http
+              desc: configuration does not speak HTTP
+            - pkg: api/internal/api
+              desc: configuration does not depend on the transport
+            - pkg: api/internal/example
+              desc: configuration does not depend on the domain
+        # The transport receives its settings from main; it never reads them.
+        transport:
+          files:
+            - "**/internal/api/**"
+          deny:
+            - pkg: api/internal/config
+              desc: main wires configuration in; handlers take what they need as arguments
+            - pkg: os
+              desc: read the environment in internal/config
+    forbidigo:
+      forbid:
+        # Log through slog so every line is structured, and let main decide
+        # when the process exits so shutdown stays graceful.
+        - pattern: ^fmt\.Print.*$
+          msg: log with slog
+        - pattern: ^print(ln)?$
+          msg: log with slog
+        - pattern: ^log\.(Print|Fatal|Panic).*$
+          msg: log with slog
+        - pattern: ^os\.Exit$
+          msg: return an error to main
+        - pattern: ^os\.(Getenv|LookupEnv)$
+          msg: read the environment in internal/config
+        - pattern: ^panic$
+          msg: return an error instead
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          [
+            funlen,
+            gocognit,
+            gocyclo,
+            dupl,
+            lll,
+            gosec,
+            noctx,
+            bodyclose,
+            errcheck,
+            forbidigo,
+            unparam,
+            contextcheck,
+            nestif,
+            usestdlibvars,
+            depguard,
+          ]
+      - path: _test\.go
+        text: unused-parameter
+      # main is the one place that exits, and config the one that reads the
+      # environment.
+      - path: cmd/api/main\.go
+        linters: [forbidigo]
+      - path: internal/config/
+        text: os\.(Getenv|LookupEnv)
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

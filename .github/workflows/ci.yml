@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Weekly, so a newly disclosed vulnerability is noticed between releases.
+  schedule:
+    - cron: "41 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Format, lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: stable
+      - name: Format
+        run: |
+          UNFORMATTED="$(gofmt -l .)"
+          if [ -n "$UNFORMATTED" ]; then
+            echo "::error::gofmt would change: ${UNFORMATTED}"
+            exit 1
+          fi
+      - name: Tidy, vet and lint
+        run: go mod tidy -diff && go vet ./... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./... && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+      - name: Test
+        run: go test -race -count=1 ./...
+      - name: Build the binary
+        run: CGO_ENABLED=0 go build -trimpath -o /dev/null ./cmd/api
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  image:
+    name: Build and start the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build -t api-template-go .
+      - name: Runs as a non-root user
+        run: |
+          USER_NAME="$(docker inspect --format '{{.Config.User}}' api-template-go)"
+          case "$USER_NAME" in
+            "" | root | 0 | 0:*) echo "::error::the image runs as root"; exit 1 ;;
+          esac
+          echo "Image user: ${USER_NAME}"
+      - name: Starts, answers its probes and stops cleanly
+        run: |
+          set -euo pipefail
+          # A placeholder key and an unreachable API: the service must still
+          # start and answer /healthz, and must report not ready.
+          docker run -d --name api -p 3000:3000 \
+            -e FS_SECRET_KEY=fsrt_test_placeholder -e FS_CORE_URL=http://127.0.0.1:9 \
+            api-template-go
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/healthz; then break; fi
+            if [ "$attempt" = 30 ]; then docker logs api; exit 1; fi
+            sleep 1
+          done
+          echo
+          READY="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/readyz)"
+          if [ "$READY" != "503" ]; then
+            echo "::error::/readyz answered ${READY} without a working key; want 503"
+            exit 1
+          fi
+          REFUSED="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3000/v1/example)"
+          if [ "$REFUSED" != "401" ]; then
+            echo "::error::an unsigned request got ${REFUSED}; want 401"
+            exit 1
+          fi
+          docker stop -t 30 api
+          EXIT_CODE="$(docker inspect --format '{{.State.ExitCode}}' api)"
+          if [ "$EXIT_CODE" != "0" ]; then
+            echo "::error::the service exited with ${EXIT_CODE} on SIGTERM"
+            docker logs api
+            exit 1
+          fi
