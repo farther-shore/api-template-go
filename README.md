@@ -1,5 +1,7 @@
 # Farther Shore API template for Go
 
+[![Build Status](https://github.com/farther-shore/api-template-go/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/farther-shore/api-template-go/actions/workflows/ci.yml?query=branch%3Amain)
+
 A starter backend for a [Farther Shore](https://farthershore.com) business,
 written in Go with the standard library's `net/http` and the
 [Farther Shore backend SDK](https://github.com/farther-shore/backend-go).
@@ -193,6 +195,22 @@ terminationGracePeriodSeconds: 30
 - With more than one replica, share replay protection between them; see
   [Concurrency and deployment](https://github.com/farther-shore/backend-go#concurrency-and-deployment)
   in the SDK's README.
+
+## One database per environment
+
+This service can serve production and every preview environment with one
+secret key. `fs.Environment` on each verified request, and
+`event.Environment` on each webhook event, say which one it is: the slug, the
+git branch when one is known, and whether it is production.
+
+When you add a database, give each preview its own database or database
+branch and choose the connection per request, in a package beside
+`internal/example`. Keep the connection strings in your host's secrets, keyed
+by environment slug for Supabase branches or by branch name for Neon branches.
+An environment with no connection string should be an error, never a fallback
+to production. The
+[SDK's guide](https://github.com/farther-shore/backend-go#environments-and-databases)
+has the code for both.
 
 ## Configuration
 
