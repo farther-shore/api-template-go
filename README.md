@@ -113,17 +113,17 @@ func handleCreateReport(reports *reports.Service) backend.HandlerFunc {
 	type request struct {
 		Rows int64 `json:"rows"`
 	}
-	return func(fs *backend.Context, w http.ResponseWriter, r *http.Request) error {
+	return func(fsc *backend.Context, w http.ResponseWriter, r *http.Request) error {
 		input, err := decode[request](r)
 		if err != nil {
 			return err
 		}
-		report, err := reports.Create(r.Context(), fs.Principal.OrgID, input.Rows)
+		report, err := reports.Create(r.Context(), fsc.Principal.OrgID, input.Rows)
 		if err != nil {
 			return err
 		}
 		usage := backend.Usage{Meter: "report_rows", Values: map[string]int64{"rows": input.Rows}}
-		if _, err := fs.Report(r.Context(), usage); err != nil {
+		if _, err := fsc.Report(r.Context(), usage); err != nil {
 			return err
 		}
 		encode(w, http.StatusCreated, report)
@@ -132,8 +132,10 @@ func handleCreateReport(reports *reports.Service) backend.HandlerFunc {
 }
 ```
 
-`fs.Handler` runs the handler only for a verified request that carries a
-caller, and turns an error you return into the right response. Declare the
+`fs` is the SDK client and `fsc` the verified request. `fs.Handler` runs the
+handler only for a verified request that carries a caller, and turns an error
+you return into the right response: an SDK error with its status and code, a
+malformed body as `400 invalid_json`, anything else as `500 internal_error`. Declare the
 route and its meter in your business's `business/` folder as well: the gateway
 only forwards routes the business declares.
 
@@ -199,20 +201,25 @@ terminationGracePeriodSeconds: 30
 ## One database per environment
 
 This service can serve production and every preview environment with one
-secret key. `fs.Environment` on each verified request, and
+secret key. `fsc.Environment` on each verified request, and
 `event.Environment` on each webhook event, say which one it is: the slug, the
 git branch when one is known, and whether it is production.
 
 When you add a database, give each preview its own database or database
 branch and choose the connection per request, in a package beside
 `internal/example`. Keep the connection strings in your host's secrets, keyed
-by environment slug for Supabase branches or by branch name for Neon branches.
+by environment slug, or by branch name for database branches that follow git.
 An environment with no connection string should be an error, never a fallback
 to production. The
-[SDK's guide](https://github.com/farther-shore/backend-go#environments-and-databases)
-has the code for both.
+[SDK's README](https://github.com/farther-shore/backend-go#environments)
+explains the rules.
 
 ## Configuration
+
+The service reads its settings from the environment in one place,
+`internal/config`, and passes them to the SDK in code. The SDK itself reads
+nothing else from the environment, and logs through the service's own `slog`
+logger.
 
 | Variable           | Required | Default   | Purpose                                                      |
 | ------------------ | -------- | --------- | ------------------------------------------------------------ |
@@ -221,7 +228,7 @@ has the code for both.
 | `INSTANCE_ID`      | No       | host name | Names this replica in the health status it reports.          |
 | `LOG_LEVEL`        | No       | `info`    | `debug`, `info`, `warn` or `error`. Logs are JSON on stderr. |
 | `SHUTDOWN_TIMEOUT` | No       | `20s`     | How long in-flight requests get to finish on shutdown.       |
-| `FS_CORE_URL`      | No       |           | Set only when targeting a non-production Farther Shore API.  |
+| `FS_CORE_URL`      | No       |           | Set only to test against a non-production Farther Shore API. |
 
 ## Using Gin or Fiber
 

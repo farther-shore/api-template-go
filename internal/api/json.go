@@ -7,8 +7,17 @@ import (
 	"net/http"
 )
 
+const (
+	headerContentType = "Content-Type"
+	contentTypeJSON   = "application/json; charset=utf-8"
+	// fieldError and fieldMessage are the keys of an error answer, the same
+	// shape the Farther Shore SDK answers its own refusals with.
+	fieldError   = "error"
+	fieldMessage = "message"
+)
+
 func encode(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set(headerContentType, contentTypeJSON)
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
 }
@@ -27,6 +36,6 @@ func decode[T any](r *http.Request) (T, error) {
 // refuse answers with the error shape the Farther Shore SDK uses for its own
 // refusals, so callers handle one shape: {"error": "<code>", "message": "..."}.
 func refuse(w http.ResponseWriter, status int, code, message string) error {
-	encode(w, status, map[string]string{"error": code, "message": message})
+	encode(w, status, map[string]string{fieldError: code, fieldMessage: message})
 	return nil
 }

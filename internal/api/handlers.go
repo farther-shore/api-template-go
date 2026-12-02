@@ -10,6 +10,16 @@ import (
 	backend "github.com/farther-shore/backend-go"
 )
 
+// exampleMeter and exampleMeasure name the meter the example route reports,
+// as declared in the business. Rename them along with the business.
+const (
+	exampleMeter   = "example_units"
+	exampleMeasure = "example_units"
+)
+
+// codeMessageTooLong is this service's own error code, answered with 422.
+const codeMessageTooLong = "message_too_long"
+
 func handleHealthz() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		encode(w, http.StatusOK, map[string]bool{"ok": true})
@@ -41,8 +51,8 @@ func handleExample(logger *slog.Logger) backend.HandlerFunc {
 		Org      string `json:"org"`
 		PlanID   string `json:"planId"`
 	}
-	return func(fs *backend.Context, w http.ResponseWriter, r *http.Request) error {
-		member, err := backend.RequireMember(fs)
+	return func(fsc *backend.Context, w http.ResponseWriter, r *http.Request) error {
+		member, err := backend.RequireMember(fsc)
 		if err != nil {
 			return err
 		}
@@ -52,22 +62,22 @@ func handleExample(logger *slog.Logger) backend.HandlerFunc {
 		}
 		greeting, err := example.Greet(input.Message)
 		if errors.Is(err, example.ErrMessageTooLong) {
-			return refuse(w, http.StatusUnprocessableEntity, "message_too_long", "message must be 280 characters or fewer")
+			return refuse(w, http.StatusUnprocessableEntity, codeMessageTooLong, "message must be 280 characters or fewer")
 		}
 		if err != nil {
 			return err
 		}
 
-		usage := backend.Usage{Meter: "example_units", Values: map[string]int64{"example_units": greeting.Units}}
-		if _, err := fs.Report(r.Context(), usage); err != nil {
+		usage := backend.Usage{Meter: exampleMeter, Values: map[string]int64{exampleMeasure: greeting.Units}}
+		if _, err := fsc.Report(r.Context(), usage); err != nil {
 			return err
 		}
-		logger.InfoContext(r.Context(), "greeted", "org", fs.Principal.OrgID, "request_id", fs.RequestID)
+		logger.InfoContext(r.Context(), "greeted", "org", fsc.Principal.OrgID, "request_id", fsc.RequestID)
 		encode(w, http.StatusOK, response{
 			Message:  greeting.Message,
 			MemberID: member.MemberID,
-			Org:      fs.Principal.OrgID,
-			PlanID:   fs.SignedContext.CompiledPlanID,
+			Org:      fsc.Principal.OrgID,
+			PlanID:   fsc.SignedContext.CompiledPlanID,
 		})
 		return nil
 	}

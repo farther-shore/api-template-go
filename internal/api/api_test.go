@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	backend "github.com/farther-shore/backend-go"
 	"github.com/farther-shore/backend-go/backendtest"
 )
 
@@ -39,7 +40,7 @@ func TestProtectedRoutesRefuseUnsignedRequests(t *testing.T) {
 	handler, _ := newTestServer(t)
 	for _, path := range []string{"/v1/example", "/v1/does-not-exist"} {
 		res := serve(handler, httptest.NewRequest("POST", path, strings.NewReader(`{}`)))
-		if res.Code != http.StatusUnauthorized || !strings.Contains(res.Body.String(), "missing_signature") {
+		if res.Code != http.StatusUnauthorized || !strings.Contains(res.Body.String(), string(backend.ErrorCodeMissingSignature)) {
 			t.Errorf("%s: %d %s", path, res.Code, res.Body)
 		}
 	}
@@ -75,12 +76,12 @@ func TestExampleRefusals(t *testing.T) {
 		status int
 		code   string
 	}{
-		"a service account":  {`{}`, backendtest.Service("org_1", "svc_1", "key_1"), 403, "member_subject_required"},
-		"malformed JSON":     {`{"message":`, member, 400, "invalid_json"},
-		"a message too long": {`{"message":"` + strings.Repeat("x", 281) + `"}`, member, 422, "message_too_long"},
+		"a service account":  {`{}`, backendtest.Service("org_1", "svc_1", "key_1"), 403, string(backend.ErrorCodeMemberSubjectRequired)},
+		"malformed JSON":     {`{"message":`, member, 400, string(backend.ErrorCodeInvalidJSON)},
+		"a message too long": {`{"message":"` + strings.Repeat("x", 281) + `"}`, member, 422, codeMessageTooLong},
 		"a message of 280":   {`{"message":"` + strings.Repeat("x", 280) + `"}`, member, 200, ""},
 		"an empty body":      {``, member, 200, ""},
-		"a wrong field type": {`{"message":7}`, member, 400, "invalid_json"},
+		"a wrong field type": {`{"message":7}`, member, 400, string(backend.ErrorCodeInvalidJSON)},
 	} {
 		handler, platform := newTestServer(t)
 		req := httptest.NewRequest("POST", "/v1/example", strings.NewReader(tc.body))

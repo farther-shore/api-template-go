@@ -34,7 +34,7 @@ func run(ctx context.Context, getenv func(string) string, stderr io.Writer) erro
 		backend.WithSecretKey(cfg.SecretKey),
 		backend.WithAPIURL(cfg.FartherShoreURL),
 		backend.WithInstanceID(cfg.InstanceID),
-		backend.WithLogger(func(format string, args ...any) { logger.Warn(fmt.Sprintf(format, args...)) }),
+		backend.WithLogger(logger),
 	)
 	if err != nil {
 		return err

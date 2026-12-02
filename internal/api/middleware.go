@@ -5,7 +5,14 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	backend "github.com/farther-shore/backend-go"
 )
+
+// errPanicked stands for a handler that panicked. It is answered like any
+// error that is not the SDK's own: 500 internal_error, with nothing about
+// the panic sent to the caller.
+var errPanicked = errors.New("handler panicked")
 
 // statusRecorder remembers the response status for the request log. It keeps
 // http.Flusher and friends reachable through Unwrap.
@@ -56,7 +63,8 @@ func recoverPanics(logger *slog.Logger, next http.Handler) http.Handler {
 				panic(http.ErrAbortHandler) //nolint:forbidigo // passed on, not raised here
 			}
 			logger.ErrorContext(r.Context(), "panic", "error", recovered, "path", r.URL.Path)
-			encode(w, http.StatusInternalServerError, map[string]string{"error": "internal_error"})
+			status, body := backend.ErrorResponse(errPanicked)
+			encode(w, status, body)
 		}()
 		next.ServeHTTP(w, r)
 	})

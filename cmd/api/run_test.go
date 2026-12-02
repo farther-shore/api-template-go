@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"api/internal/config"
+
 	"github.com/farther-shore/backend-go/backendtest"
 )
 
@@ -19,8 +21,8 @@ func TestRun(t *testing.T) {
 	platform := backendtest.NewPlatform(t)
 	port := freePort(t)
 	env := map[string]string{
-		"PORT": port, "FS_SECRET_KEY": backendtest.SecretKey, "FS_CORE_URL": platform.URL,
-		"SHUTDOWN_TIMEOUT": "20s",
+		config.EnvPort: port, config.EnvSecretKey: backendtest.SecretKey, config.EnvFartherShoreURL: platform.URL,
+		config.EnvShutdownTimeout: "20s",
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	var logs syncBuffer
@@ -63,7 +65,7 @@ func TestRun(t *testing.T) {
 
 func TestRunRefusesToStartWithoutASecretKey(t *testing.T) {
 	err := run(context.Background(), func(string) string { return "" }, &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "FS_SECRET_KEY") {
+	if err == nil || !strings.Contains(err.Error(), config.EnvSecretKey) {
 		t.Errorf("err = %v", err)
 	}
 }
