@@ -1,5 +1,6 @@
-/api
+/bin/
 *.test
 *.out
 .env
 .env.*
+!.env.example

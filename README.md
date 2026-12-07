@@ -45,7 +45,14 @@ the only place that speaks HTTP.
 
 ```sh
 export FS_SECRET_KEY=fsrt_test_...
-go run .
+go run ./cmd/api
+```
+
+To build and run a binary, keep the output in `bin/`:
+
+```sh
+go build -o bin/api ./cmd/api
+./bin/api
 ```
 
 The server listens on `PORT`, which defaults to `3000`.

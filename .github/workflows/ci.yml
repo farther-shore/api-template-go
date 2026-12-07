@@ -39,7 +39,7 @@ jobs:
       - name: Test
         run: go test -race -count=1 ./...
       - name: Build the binary
-        run: CGO_ENABLED=0 go build -trimpath -o /dev/null ./cmd/api
+        run: CGO_ENABLED=0 go build -trimpath -o /dev/null ./cmd/*
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
