@@ -1,5 +1,7 @@
 # Farther Shore API template for Go
 
+> **⚠️ Currently broken — not suitable for production use yet.**
+
 [![Build Status](https://github.com/farther-shore/api-template-go/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/farther-shore/api-template-go/actions/workflows/ci.yml?query=branch%3Amain)
 
 A starter backend for a [Farther Shore](https://farthershore.com) business,
