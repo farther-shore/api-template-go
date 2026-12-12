@@ -1,6 +1,6 @@
 {
   "name": "api-template-go",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "service": {
     "defaultName": "api",
     "rename": [
