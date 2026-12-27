@@ -37,6 +37,8 @@ func (r *statusRecorder) Write(data []byte) (int, error) {
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+// logRequests writes one line per request. It wraps the protected routes
+// only, so the host's probes are not logged.
 func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
@@ -53,7 +55,7 @@ func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 
 func recoverPanics(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() {
+		defer func() { //nolint:contextcheck // the request's context is passed to the one call that takes it
 			recovered := recover()
 			if recovered == nil {
 				return

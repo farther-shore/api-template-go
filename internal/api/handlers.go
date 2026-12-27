@@ -2,7 +2,6 @@ package api
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"api/internal/example"
@@ -17,8 +16,13 @@ const (
 	exampleMeasure = "example_units"
 )
 
-// codeMessageTooLong is this service's own error code, answered with 422.
-const codeMessageTooLong = "message_too_long"
+// This service's own error codes, beside the SDK's.
+const (
+	// codeMessageTooLong is answered with 422.
+	codeMessageTooLong = "message_too_long"
+	// codeNotFound is answered with 404, for a path no route serves.
+	codeNotFound = "not_found"
+)
 
 func handleHealthz() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -26,22 +30,29 @@ func handleHealthz() http.Handler {
 	})
 }
 
+// readyBody is what GET /readyz answers. Error is set only when the service
+// is not ready, and is all the answer says about why.
+type readyBody struct {
+	Ready bool         `json:"ready"`
+	Error NotReadyCode `json:"error,omitempty"`
+}
+
 // handleReadyz says whether this replica can serve traffic. It is not ready
 // until the SDK has loaded its configuration, without which every protected
-// route refuses requests.
-func handleReadyz(fs *backend.Client) http.Handler {
+// route refuses requests, and it is not ready once the process is stopping.
+func handleReadyz(fs *backend.Client, readiness *Readiness) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if !fs.IsReady() {
-			encode(w, http.StatusServiceUnavailable, map[string]bool{"ready": false})
+		if code, notReady := readiness.NotReady(fs.IsReady()); notReady {
+			encode(w, http.StatusServiceUnavailable, readyBody{Ready: false, Error: code})
 			return
 		}
-		encode(w, http.StatusOK, map[string]bool{"ready": true})
+		encode(w, http.StatusOK, readyBody{Ready: true})
 	})
 }
 
 // handleExample greets a signed-in member and reports what the request used.
 // The usage rides the response as signed headers, with no extra network call.
-func handleExample(logger *slog.Logger) backend.HandlerFunc {
+func handleExample() backend.HandlerFunc {
 	type request struct {
 		Message string `json:"message"`
 	}
@@ -72,7 +83,6 @@ func handleExample(logger *slog.Logger) backend.HandlerFunc {
 		if _, err := fsc.Report(r.Context(), usage); err != nil {
 			return err
 		}
-		logger.InfoContext(r.Context(), "greeted", "org", fsc.Principal.OrgID, "request_id", fsc.RequestID)
 		encode(w, http.StatusOK, response{
 			Message:  greeting.Message,
 			MemberID: member.MemberID,
