@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-28
+
+- Use backend-go 0.6.0, which can record analytics events with `Track`.
+
 ## [0.5.0] - 2026-12-25
 
 This version behaves the same as the Node, Python and Rust templates.
