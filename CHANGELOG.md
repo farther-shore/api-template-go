@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-29
+
+- Use backend-go 0.6.1.
+
 ## [0.5.1] - 2026-12-28
 
 - Use backend-go 0.6.0, which can record analytics events with `Track`.
