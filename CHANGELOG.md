@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.5.3] - 2027-01-01
+
+- A missing `FS_SECRET_KEY` is answered with the command that creates one, `farthershore backends keys create <business> --for all`. A business has no secret key until one is created.
+
 ## [0.5.2] - 2026-12-29
 
 - Use backend-go 0.6.1.

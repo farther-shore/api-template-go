@@ -35,8 +35,9 @@ const (
 	secretKeyTestPrefix = "fsrt_test_"
 	// secretKeyGuidance says what to do about a secret key that is not set.
 	// The other templates say the same.
-	secretKeyGuidance = "Set the business's default secret key on this host " +
-		"(it was shown once when the business was created; " +
+	secretKeyGuidance = "Create a secret key with " +
+		"`farthershore backends keys create <business> --for all` and set it on this host " +
+		"(it is shown once; " +
 		"`farthershore docs read backend/connect` covers replacing a lost one)"
 	// backendWithoutEnvironment says what to do about a backend named without
 	// its environment. The other templates say the same.
